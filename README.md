@@ -70,6 +70,7 @@ Each episode contains:
 ## Reliability Features
 
 - **Minimum episode guard**: Refuses to upload if fewer than 100 episodes returned (protects against API outages overwriting good data with empty data)
+- **Response validation**: Malformed episode-list or batch-detail response envelopes fail the refresh before any output is written. Only an empty `episodes` array ends pagination; individual entries may still omit optional media metadata.
 - **Per-episode error handling**: Bad entries in the video batch API are logged and skipped, not fatal
 - **Per-blob error handling**: Each upload (JSON, RSS, RSS Audio) is independent -- if one fails, the others still upload. All failures are thrown as an AggregateException
 - **Null-safe JSON parsing**: Missing thumbnails, captions, or YouTube URLs produce empty strings, not crashes
@@ -122,6 +123,16 @@ func start
 ```
 
 The timer trigger runs on startup. There's also an HTTP trigger at `/api/AzureDocsToPodcastRSSHttp` for manual invocation.
+
+### Offline regression tests
+
+From the repository root:
+
+```bash
+dotnet test tests/AzureFridayAggregator.Tests/AzureFridayAggregator.Tests.csproj
+```
+
+These tests use synthetic HTTP responses, require no Azure credentials, and do not call Microsoft Learn or write feeds. They cover malformed response envelopes after more than 100 episodes, the existing minimum count, optional metadata, and JSON/video/audio export generation.
 
 ## Deployment
 
