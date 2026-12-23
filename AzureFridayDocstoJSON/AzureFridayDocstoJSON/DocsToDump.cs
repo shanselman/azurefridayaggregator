@@ -52,6 +52,12 @@ namespace AFAF
             using var client = new HttpClient();
             client.BaseAddress = new Uri("https://learn.microsoft.com");
             client.Timeout = TimeSpan.FromSeconds(30);
+            return await GetEpisodeList(client, logger);
+        }
+
+        public static async Task<List<Episode>> GetEpisodeList(HttpClient client, ILogger? logger)
+        {
+            ArgumentNullException.ThrowIfNull(client);
             int pageNumber = 0;
 
             Dictionary<string, Episode> episodes = new Dictionary<string, Episode>();
@@ -64,8 +70,11 @@ namespace AFAF
                 string jsonString = await client.GetStringAsync(epUrl);
                 var jsonObject = JsonNode.Parse(jsonString);
 
-                JsonNode? epNode = jsonObject?["episodes"];
-                if (epNode == null || epNode is not JsonArray epArray || epArray.Count == 0) break;
+                if (jsonObject is not JsonObject hierarchy || hierarchy["episodes"] is not JsonArray epArray)
+                {
+                    throw new InvalidDataException($"Episode list response on page {pageNumber} must contain an episodes array.");
+                }
+                if (epArray.Count == 0) break;
 
                 StringBuilder batchEps = new StringBuilder();
 
@@ -89,9 +98,7 @@ namespace AFAF
                 var jsonDetailsObject = JsonNode.Parse(jsonDetailsString);
                 if (jsonDetailsObject is not JsonArray detailsArray)
                 {
-                    logger?.LogWarning("Batch details response was not an array on page {page}", pageNumber);
-                    pageNumber++;
-                    continue;
+                    throw new InvalidDataException($"Batch details response on page {pageNumber} must be an array.");
                 }
 
                 foreach (JsonNode? detailNode in detailsArray)
